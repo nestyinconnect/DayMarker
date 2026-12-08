@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CircleDollarSign, Plus, Receipt, Tag, Tags } from "lucide-react"
+import { CircleDollarSign, Filter, Plus, Receipt, Tag, Tags } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -78,6 +78,17 @@ export function PlannerExpenses({
   const categoryRows = Object.entries(totalsByCategory).sort((a, b) => b[1] - a[1])
   const topCategory = categoryRows[0]
 
+  const [excluded, setExcluded] = useState<string[]>([])
+  const [excludeScope, setExcludeScope] = useState<"period" | "all">("all")
+  const scopeExpenses = excludeScope === "all" ? data.expenses : monthExpenses
+  const scopeTotals = Object.entries(scopeExpenses.reduce<Record<string, number>>((totals, expense) => {
+    totals[expense.category] = (totals[expense.category] ?? 0) + expense.amount
+    return totals
+  }, {})).sort((a, b) => b[1] - a[1])
+  const scopeTotal = scopeExpenses.reduce((sum, expense) => sum + expense.amount, 0)
+  const excludedTotal = scopeExpenses.filter((expense) => excluded.includes(expense.category)).reduce((sum, expense) => sum + expense.amount, 0)
+  const includedCount = scopeExpenses.filter((expense) => !excluded.includes(expense.category)).length
+
   return (
     <div className="space-y-4">
       <SectionHeader
@@ -115,6 +126,66 @@ export function PlannerExpenses({
         <MetricCard label="Average entry" value={formatCurrency(average)} caption="Per recorded purchase" icon={Receipt} />
         <MetricCard label="Top category" value={topCategory?.[0] ?? "—"} caption={topCategory ? formatCurrency(topCategory[1]) : "Add an expense to get started"} icon={Tag} />
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2"><Filter aria-hidden="true" className="size-4 text-primary" />Spending excluding categories</CardTitle>
+            <CardDescription className="mt-1">Tap categories to leave them out, e.g. exclude &ldquo;bill&rdquo; to see everything else.</CardDescription>
+          </div>
+          <div role="group" aria-label="Exclusion scope" className="flex gap-1 rounded-lg bg-muted p-1">
+            <Button type="button" size="xs" variant={excludeScope === "all" ? "default" : "ghost"} aria-pressed={excludeScope === "all"} onClick={() => setExcludeScope("all")}>All time</Button>
+            <Button type="button" size="xs" variant={excludeScope === "period" ? "default" : "ghost"} aria-pressed={excludeScope === "period"} onClick={() => setExcludeScope("period")}>
+              {activePeriod === "all" ? "Selected period" : periodName}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4 pt-0">
+          {scopeTotals.length ? (
+            <>
+              <div role="group" aria-label="Categories to exclude" className="flex flex-wrap gap-2">
+                {scopeTotals.map(([category, amount]) => {
+                  const isExcluded = excluded.includes(category)
+                  return (
+                    <Button
+                      key={category}
+                      type="button"
+                      size="sm"
+                      variant={isExcluded ? "destructive" : "outline"}
+                      aria-pressed={isExcluded}
+                      aria-label={`${isExcluded ? "Include" : "Exclude"} ${category}`}
+                      onClick={() => setExcluded((current) => isExcluded ? current.filter((item) => item !== category) : [...current, category])}
+                    >
+                      <span className={isExcluded ? "line-through" : undefined}>{category}</span>
+                      <span className="tabular-nums opacity-70">{formatCurrency(amount)}</span>
+                    </Button>
+                  )
+                })}
+                {excluded.length ? <Button type="button" size="sm" variant="ghost" onClick={() => setExcluded([])}>Clear</Button> : null}
+              </div>
+              <dl aria-live="polite" className="grid grid-cols-1 gap-3 rounded-xl bg-muted/50 p-4 sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    {excluded.length ? `Total excluding ${excluded.join(", ")}` : "Total (nothing excluded)"}
+                  </dt>
+                  <dd className="mt-1 text-2xl font-semibold tabular-nums text-primary">{formatCurrency(scopeTotal - excludedTotal)}</dd>
+                  <dd className="text-xs text-muted-foreground">{includedCount} {includedCount === 1 ? "entry" : "entries"}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Excluded amount</dt>
+                  <dd className="mt-1 text-2xl font-semibold tabular-nums">{formatCurrency(excludedTotal)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Overall {excludeScope === "all" ? "(all time)" : `(${periodName})`}</dt>
+                  <dd className="mt-1 text-2xl font-semibold tabular-nums">{formatCurrency(scopeTotal)}</dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No expenses in this range yet.</p>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 xl:grid-cols-[0.72fr_1.28fr]">
         <Card>
