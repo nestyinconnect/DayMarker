@@ -29,16 +29,32 @@ export function PlannerExpenses({
     .filter((expense) => expense.date.startsWith(monthKey))
     .sort((a, b) => b.date.localeCompare(a.date))
   const allExpenses = [...data.expenses].sort((a, b) => b.date.localeCompare(a.date))
-  const [view, setView] = useState<"list" | "category">("list")
+  const [view, setView] = useState<"list" | "month" | "category">("list")
   const allTotal = allExpenses.reduce((sum, expense) => sum + expense.amount, 0)
-  const allByCategory = Object.entries(
+  const groupBy = (keyOf: (expense: Expense) => string) => Object.entries(
     allExpenses.reduce<Record<string, Expense[]>>((groups, expense) => {
-      (groups[expense.category] ??= []).push(expense)
+      (groups[keyOf(expense)] ??= []).push(expense)
       return groups
     }, {}),
-  )
-    .map(([category, items]) => ({ category, items, total: items.reduce((sum, expense) => sum + expense.amount, 0) }))
-    .sort((a, b) => b.total - a.total)
+  ).map(([key, items]) => ({ key, items, total: items.reduce((sum, expense) => sum + expense.amount, 0) }))
+  const groups = view === "category"
+    ? groupBy((expense) => expense.category)
+      .sort((a, b) => b.total - a.total)
+      .map((group) => ({
+        ...group,
+        label: group.key,
+        detail: `${allTotal ? Math.round((group.total / allTotal) * 100) : 0}% of total`,
+      }))
+    : groupBy((expense) => expense.date.slice(0, 7))
+      .sort((a, b) => b.key.localeCompare(a.key))
+      .map((group) => {
+        const byCategory = group.items.reduce<Record<string, number>>((totals, expense) => {
+          totals[expense.category] = (totals[expense.category] ?? 0) + expense.amount
+          return totals
+        }, {})
+        const [topName, topAmount] = Object.entries(byCategory).sort((a, b) => b[1] - a[1])[0] ?? []
+        return { ...group, label: monthLabel(group.key), detail: topName ? `Top: ${topName} (${formatCurrency(topAmount)})` : "" }
+      })
   const total = monthExpenses.reduce((sum, expense) => sum + expense.amount, 0)
   const average = monthExpenses.length ? total / monthExpenses.length : 0
   const totalsByCategory = monthExpenses.reduce<Record<string, number>>((totals, expense) => {
@@ -112,30 +128,31 @@ export function PlannerExpenses({
             <div>
               <CardTitle>All expenses</CardTitle>
               <CardDescription className="mt-1">
-                {view === "list" ? "Most recent entries first." : "Grouped by category, largest total first."}
+                {view === "list" ? "Most recent entries first." : view === "month" ? "Grouped by month, newest first." : "Grouped by category, largest total first."}
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
               <div role="group" aria-label="Expense view" className="flex gap-1 rounded-lg bg-muted p-1">
                 <Button type="button" size="xs" variant={view === "list" ? "default" : "ghost"} aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button>
+                <Button type="button" size="xs" variant={view === "month" ? "default" : "ghost"} aria-pressed={view === "month"} onClick={() => setView("month")}>By month</Button>
                 <Button type="button" size="xs" variant={view === "category" ? "default" : "ghost"} aria-pressed={view === "category"} onClick={() => setView("category")}>By category</Button>
               </div>
               <Badge variant="secondary">{allExpenses.length} total</Badge>
             </div>
           </CardHeader>
           <CardContent className="pt-0">
-            {allExpenses.length && view === "category" ? (
+            {allExpenses.length && view !== "list" ? (
               <div className="space-y-5">
-                {allByCategory.map(({ category, items, total: categoryTotal }) => (
-                  <section key={category} aria-labelledby={`expense-group-${category}`}>
+                {groups.map(({ key, label, detail, items, total: groupTotal }, groupIndex) => (
+                  <section key={key} aria-labelledby={`expense-group-${groupIndex}`}>
                     <div className="flex items-center justify-between gap-3 border-b border-border/70 pb-2">
                       <div className="min-w-0">
-                        <h3 id={`expense-group-${category}`} className="truncate text-sm font-semibold">{category}</h3>
+                        <h3 id={`expense-group-${groupIndex}`} className="truncate text-sm font-semibold">{label}</h3>
                         <p className="text-xs text-muted-foreground">
-                          {items.length} {items.length === 1 ? "entry" : "entries"} · {allTotal ? Math.round((categoryTotal / allTotal) * 100) : 0}% of total
+                          {items.length} {items.length === 1 ? "entry" : "entries"}{detail ? ` · ${detail}` : ""}
                         </p>
                       </div>
-                      <p className="shrink-0 font-semibold tabular-nums">{formatCurrency(categoryTotal)}</p>
+                      <p className="shrink-0 font-semibold tabular-nums">{formatCurrency(groupTotal)}</p>
                     </div>
                     <div className="divide-y divide-border/70">
                       {items.map((expense) => (
