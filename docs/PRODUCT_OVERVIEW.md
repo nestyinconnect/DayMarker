@@ -40,7 +40,8 @@ DayMarker is a personal planner that keeps day-to-day life admin in one calm pla
 
 ### 5.2 Expenses
 - **CRUD:** add, edit, and delete expenses (title, amount, category, date); delete asks for confirmation.
-- **Monthly overview:** total, average entry, top category, and this month's category breakdown.
+- **Period selector:** All time, a full year, or a single month (defaults to the current month). It drives every section below.
+- **Overview:** total, average entry, top category, and the category breakdown for the selected period.
 - **All expenses:** switch between **List** (newest first), **By month** (grouped by month, newest first, with each month's total, entry count, and top category), and **By category** (grouped, with each category's total, entry count, and share of all spending).
 - **Expense categories** are user-managed (see 5.9), with a shortcut button on this tab.
 

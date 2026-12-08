@@ -4,6 +4,7 @@ import { CircleDollarSign, Plus, Receipt, Tag, Tags } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { formatCurrency, formatDateShort, monthLabel } from "@/components/planner-data"
 import { EmptyState, ExpenseRow, MetricCard, SectionHeader } from "@/components/planner-shared"
@@ -24,11 +25,24 @@ export function PlannerExpenses({
   onDelete: (id: string) => void
   onManageCategories: () => void
 }) {
-  const monthKey = today.slice(0, 7)
+  const currentMonth = today.slice(0, 7)
+  const [period, setPeriod] = useState(currentMonth)
+  const monthKeys = Array.from(new Set([currentMonth, ...data.expenses.map((expense) => expense.date.slice(0, 7))])).sort().reverse()
+  const years = Array.from(new Set(monthKeys.map((month) => month.slice(0, 4))))
+  const periodGroups = years.map((year) => ({
+    year,
+    items: [
+      { value: year, label: `${year} (full year)` },
+      ...monthKeys.filter((month) => month.startsWith(year)).map((month) => ({ value: month, label: monthLabel(month) })),
+    ],
+  }))
+  const periodItems = [{ value: "all", label: "All time" }, ...periodGroups.flatMap((group) => group.items)]
+  const activePeriod = periodItems.some((item) => item.value === period) ? period : currentMonth
+  const periodName = activePeriod === "all" ? "all time" : activePeriod.length === 4 ? activePeriod : monthLabel(activePeriod)
   const monthExpenses = data.expenses
-    .filter((expense) => expense.date.startsWith(monthKey))
+    .filter((expense) => activePeriod === "all" || expense.date.startsWith(activePeriod))
     .sort((a, b) => b.date.localeCompare(a.date))
-  const allExpenses = [...data.expenses].sort((a, b) => b.date.localeCompare(a.date))
+  const allExpenses = monthExpenses
   const [view, setView] = useState<"list" | "month" | "category">("list")
   const allTotal = allExpenses.reduce((sum, expense) => sum + expense.amount, 0)
   const groupBy = (keyOf: (expense: Expense) => string) => Object.entries(
@@ -67,10 +81,29 @@ export function PlannerExpenses({
   return (
     <div className="space-y-4">
       <SectionHeader
-        title="Monthly overview"
-        description={`Your recorded spending for ${monthLabel(monthKey)}.`}
+        title="Spending overview"
+        description={`Your recorded spending for ${periodName}.`}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Select items={periodItems} value={activePeriod} onValueChange={(value) => {
+              if (typeof value === "string" && periodItems.some((item) => item.value === value)) setPeriod(value)
+            }}>
+              <SelectTrigger className="w-48" aria-label="Period"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">All time</SelectItem>
+                </SelectGroup>
+                {periodGroups.map((group) => (
+                  <SelectGroup key={group.year}>
+                    <SelectSeparator />
+                    <SelectLabel>{group.year}</SelectLabel>
+                    {group.items.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
             <Button variant="outline" onClick={onManageCategories}><Tags data-icon="inline-start" aria-hidden="true" />Categories</Button>
             <Button onClick={onAdd}><Plus data-icon="inline-start" aria-hidden="true" />Add expense</Button>
           </div>
@@ -78,7 +111,7 @@ export function PlannerExpenses({
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <MetricCard label="Spent this month" value={formatCurrency(total)} caption={`${monthExpenses.length} recorded ${monthExpenses.length === 1 ? "purchase" : "purchases"}`} icon={CircleDollarSign} />
+        <MetricCard label={activePeriod === "all" ? "Spent (all time)" : `Spent in ${periodName}`} value={formatCurrency(total)} caption={`${monthExpenses.length} recorded ${monthExpenses.length === 1 ? "purchase" : "purchases"}`} icon={CircleDollarSign} />
         <MetricCard label="Average entry" value={formatCurrency(average)} caption="Per recorded purchase" icon={Receipt} />
         <MetricCard label="Top category" value={topCategory?.[0] ?? "—"} caption={topCategory ? formatCurrency(topCategory[1]) : "Add an expense to get started"} icon={Tag} />
       </div>
@@ -87,7 +120,7 @@ export function PlannerExpenses({
         <Card>
           <CardHeader>
             <CardTitle>By category</CardTitle>
-            <CardDescription>See what makes up this month’s total.</CardDescription>
+            <CardDescription>What makes up the total for {periodName}.</CardDescription>
           </CardHeader>
           <CardContent className="pt-0">
             {categoryRows.length ? (
