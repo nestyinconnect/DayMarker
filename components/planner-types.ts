@@ -52,6 +52,7 @@ export interface CalendarEvent {
   id: string
   title: string
   category?: EventCategory
+  emoji?: string
   date: string
   time: string
   allDay: boolean

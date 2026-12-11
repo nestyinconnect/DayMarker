@@ -23,7 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { firstMonthlyDate, firstYearlyDate, formatDateShort, getGoalDeadline } from "@/components/planner-data"
+import { EmojiSearch } from "@/components/planner-emoji-search"
+import { EVENT_EMOJIS, categoryEmoji, firstMonthlyDate, firstYearlyDate, formatDateShort, getGoalDeadline } from "@/components/planner-data"
 import type { CalendarEvent, CreateKind, EventCategory, Expense, ExpenseCategory, FixedDeposit, GoalPeriod, NewPlannerRecord, PlannerTask, Reminder, TaskPriority } from "@/components/planner-types"
 
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => ({
@@ -89,6 +90,7 @@ export function PlannerCreateDialog({
   const [reminderRepeat, setReminderRepeat] = useState<"none" | "monthly" | "yearly">("none")
   const [time, setTime] = useState(editEvent && !editEvent.allDay ? editEvent.time : "09:00")
   const [eventCategory, setEventCategory] = useState<EventCategory>(editEvent?.category ?? "Other")
+  const [eventEmojiChoice, setEventEmojiChoice] = useState(editEvent?.emoji ?? "")
   const [allDay, setAllDay] = useState(editEvent?.allDay ?? false)
   const [accountNumber, setAccountNumber] = useState(editDeposit?.accountNumber ?? "")
   const [principal, setPrincipal] = useState(editDeposit ? String(editDeposit.principal) : "")
@@ -250,7 +252,15 @@ export function PlannerCreateDialog({
       if (activeKind === "event") {
         await onCreate({
           kind: "event",
-          item: { id, title: cleanTitle, category: eventCategory, date, time: allDay ? "All day" : time, allDay },
+          item: {
+            id,
+            title: cleanTitle,
+            category: eventCategory,
+            ...(eventEmojiChoice ? { emoji: eventEmojiChoice } : {}),
+            date,
+            time: allDay ? "All day" : time,
+            allDay,
+          },
         })
       }
     } catch (saveError) {
@@ -537,6 +547,43 @@ export function PlannerCreateDialog({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                </Field>
+                <Field>
+                  <FieldLabel id="event-emoji-label">Emoji</FieldLabel>
+                  <div role="radiogroup" aria-labelledby="event-emoji-label" className="flex flex-wrap gap-1">
+                    <Button
+                      type="button"
+                      role="radio"
+                      size="sm"
+                      variant={eventEmojiChoice ? "outline" : "default"}
+                      aria-checked={!eventEmojiChoice}
+                      onClick={() => setEventEmojiChoice("")}
+                    >
+                      Auto {categoryEmoji(eventCategory)}
+                    </Button>
+                    {EVENT_EMOJIS.map((emoji) => (
+                      <Button
+                        key={emoji}
+                        type="button"
+                        role="radio"
+                        size="icon-sm"
+                        variant={eventEmojiChoice === emoji ? "default" : "outline"}
+                        aria-checked={eventEmojiChoice === emoji}
+                        aria-label={`Use ${emoji}`}
+                        className="text-base"
+                        onClick={() => setEventEmojiChoice(emoji)}
+                      >
+                        {emoji}
+                      </Button>
+                    ))}
+                    {eventEmojiChoice && !EVENT_EMOJIS.includes(eventEmojiChoice) ? (
+                      <Button type="button" role="radio" size="icon-sm" variant="default" aria-checked aria-label={`Use ${eventEmojiChoice}`} className="text-base">
+                        {eventEmojiChoice}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <EmojiSearch value={eventEmojiChoice} onChange={setEventEmojiChoice} />
+                  <FieldDescription>Shown small on the calendar. Auto picks one from the category.</FieldDescription>
                 </Field>
                 <FieldGroup className="grid grid-cols-2 gap-3">
                   <Field>

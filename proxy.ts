@@ -5,11 +5,12 @@ import { isValidSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth"
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
   const isLoginPage = pathname === "/login"
-  const isAuthEndpoint = pathname.startsWith("/api/auth/")
+  const isSignupPage = pathname === "/signup"
+  const isAuthEndpoint = pathname.startsWith("/api/auth/") || pathname === "/api/signup"
   const isAuthenticated = await isValidSessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value)
 
   if (isAuthEndpoint) return NextResponse.next()
-  if (isLoginPage) {
+  if (isLoginPage || isSignupPage) {
     return isAuthenticated ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next()
   }
   if (isAuthenticated) return NextResponse.next()

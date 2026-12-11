@@ -26,6 +26,29 @@ export const EVENT_CATEGORIES: EventCategory[] = [
 
 export const OTHER_CATEGORY = "Other"
 
+export const EVENT_EMOJIS = ["📌", "🎉", "🎂", "💼", "🙏", "🛍️", "🏆", "😊", "👨‍👩‍👧", "🩺", "✈️", "💰", "🍽️", "📚", "🏠", "🚗", "📞", "⭐"]
+
+const CATEGORY_EMOJI: [RegExp, string][] = [
+  [/work|office/i, "💼"],
+  [/faith|spirit|pooja|temple/i, "🙏"],
+  [/shop|errand/i, "🛍️"],
+  [/achiev/i, "🏆"],
+  [/happy/i, "😊"],
+  [/festiv|holiday/i, "🎉"],
+  [/family|friend/i, "👨‍👩‍👧"],
+  [/health|wellness|doctor/i, "🩺"],
+  [/travel|trip/i, "✈️"],
+  [/financ|bank|money|bill/i, "💰"],
+]
+
+export function categoryEmoji(category?: string) {
+  return CATEGORY_EMOJI.find(([pattern]) => pattern.test(category ?? ""))?.[1] ?? "📌"
+}
+
+export function eventEmoji(event: { emoji?: string; category?: string }) {
+  return event.emoji || categoryEmoji(event.category)
+}
+
 /** De-duplicates and keeps "Other" as the last, always-present fallback. */
 export function normalizeCategories(names: string[]) {
   const unique = names.filter((name, index) => name !== OTHER_CATEGORY && names.indexOf(name) === index)

@@ -20,6 +20,7 @@ export default defineConfig({
       DASHBOARD_SESSION_SECRET: bindings.secret(),
       GOOGLE_SHEET_ID: bindings.secret(),
       GOOGLE_SERVICE_ACCOUNT_JSON: bindings.secret(),
+      RESEND_API_KEY: bindings.secret(),
     },
   }),
 });

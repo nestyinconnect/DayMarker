@@ -86,6 +86,9 @@ export function LoginForm() {
                     {submitting ? "Signing in…" : "Sign in"}
                     {!submitting ? <ArrowRight data-icon="inline-end" aria-hidden="true" /> : null}
                   </Button>
+                  <p className="text-center text-sm text-muted-foreground">
+                    Need access? <a href="/signup" className="text-primary underline-offset-4 hover:underline">Request an account</a>
+                  </p>
                 </FieldGroup>
               </form>
             </CardContent>

@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { formatDateLong, formatTime, monthLabel, toDateKey } from "@/components/planner-data"
+import { eventEmoji, formatDateLong, formatTime, monthLabel, toDateKey } from "@/components/planner-data"
 import { EmptyState, SectionHeader } from "@/components/planner-shared"
 import type { CalendarEvent } from "@/components/planner-types"
 
@@ -66,10 +66,12 @@ export function PlannerCalendar({
     .filter((event) => eventMonthFilter === "all" || event.date.slice(5, 7) === eventMonthFilter)
     .filter((event) => eventCategoryFilter === "all" || (event.category ?? "Other") === eventCategoryFilter)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-  const eventCounts = events.reduce<Record<string, number>>((counts, event) => {
-    counts[event.date] = (counts[event.date] ?? 0) + 1
-    return counts
-  }, {})
+  const eventsByDate = [...events]
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .reduce<Record<string, CalendarEvent[]>>((groups, event) => {
+      (groups[event.date] ??= []).push(event)
+      return groups
+    }, {})
 
   function changeMonth(amount: number) {
     const nextMonth = shiftMonth(visibleMonth, amount)
@@ -113,7 +115,8 @@ export function PlannerCalendar({
               {days.map(({ dateKey, day, inMonth }) => {
                 const isSelected = selectedDate === dateKey
                 const isToday = today === dateKey
-                const count = eventCounts[dateKey] ?? 0
+                const dateEvents = eventsByDate[dateKey] ?? []
+                const count = dateEvents.length
                 return (
                   <div key={dateKey} role="gridcell" className="min-w-0">
                     <button
@@ -124,10 +127,11 @@ export function PlannerCalendar({
                       className={`flex min-h-[54px] w-full flex-col items-center gap-1 rounded-xl p-1.5 text-sm transition-colors sm:min-h-[74px] sm:items-start sm:p-2 ${isSelected ? "bg-primary text-primary-foreground" : "hover:bg-muted"} ${!inMonth && !isSelected ? "text-muted-foreground/45" : ""}`}
                     >
                       <span className={`flex size-7 items-center justify-center rounded-full text-xs font-medium ${isToday && !isSelected ? "bg-primary/10 text-primary" : ""}`}>{day}</span>
-                      <span className="flex min-h-2 items-center gap-1" aria-hidden="true">
-                        {Array.from({ length: Math.min(count, 3) }, (_, index) => (
-                          <span key={index} className={`size-1.5 rounded-full ${isSelected ? "bg-primary-foreground" : "bg-primary"}`} />
+                      <span className="flex min-h-4 flex-wrap items-center gap-0.5 text-xs leading-none sm:text-sm" aria-hidden="true">
+                        {dateEvents.slice(0, 3).map((event) => (
+                          <span key={event.id} title={event.title}>{eventEmoji(event)}</span>
                         ))}
+                        {count > 3 ? <span className={`text-[10px] font-medium ${isSelected ? "text-primary-foreground" : "text-muted-foreground"}`}>+{count - 3}</span> : null}
                       </span>
                     </button>
                   </div>
@@ -135,7 +139,7 @@ export function PlannerCalendar({
               })}
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-border/70 pt-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-2"><span className="size-2 rounded-full bg-primary" />Event on this day</span>
+              <span className="flex items-center gap-2"><span aria-hidden="true">📌</span>Event on this day (emoji from your pick or its category)</span>
               <span className="flex items-center gap-2"><span className="size-2 rounded-full bg-primary/30" />Today</span>
             </div>
           </CardContent>
@@ -156,7 +160,7 @@ export function PlannerCalendar({
                   <div key={event.id}>
                     <div className="flex items-start gap-3 py-4">
                       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <CalendarDays aria-hidden="true" className="size-4" />
+                        <span aria-hidden="true" className="text-lg leading-none">{eventEmoji(event)}</span>
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{event.title}</p>
